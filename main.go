@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -26,21 +27,18 @@ Examples:
   convert-go --help`
 
 func main() {
-	client := &http.Client{Timeout: 10 * time.Second}
 	args := os.Args[1:]
+	var err error
 	if len(args) == 0 {
-		var err error
 		args, err = menu(os.Stdin, os.Stdout)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "Input error:", err)
-			fmt.Fprintln(os.Stderr, separator)
-			os.Exit(1)
-		}
-		if args == nil {
+		if err == nil && args == nil {
 			return
 		}
 	}
-	result, err := run(args, client)
+	var result string
+	if err == nil {
+		result, err = run(args, &http.Client{Timeout: 10 * time.Second})
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
 		fmt.Fprintln(os.Stderr, separator)
@@ -49,50 +47,54 @@ func main() {
 	fmt.Println(result)
 }
 
-func menu(in io.Reader, out io.Writer) ([]string, error) {
-	fmt.Fprint(out, `Welcome to ConvertGo!
+type pair struct {
+	from, to string
+}
 
-What would you like to convert?
-  1. RUB → USD
-  2. USD → RUB
-  3. RUB → EUR
-  4. EUR → RUB
-  0. Exit
-`)
+var pairs = []pair{
+	{"RUB", "USD"},
+	{"USD", "RUB"},
+	{"RUB", "EUR"},
+	{"EUR", "RUB"},
+}
+
+func menu(in io.Reader, out io.Writer) ([]string, error) {
+	fmt.Fprintln(out, "Welcome to ConvertGo!\n\nWhat would you like to convert?")
+	options := make(map[string]pair)
+	for i, p := range pairs {
+		number := fmt.Sprint(i + 1)
+		options[number] = p
+		fmt.Fprintf(out, "  %s. %s → %s\n", number, p.from, p.to)
+	}
+	fmt.Fprintln(out, "  0. Exit")
 
 	input := bufio.NewScanner(in)
-	var from, to string
-	for from == "" {
-		fmt.Fprint(out, "Choose an option (0-4): ")
-		if !input.Scan() {
-			return nil, input.Err()
-		}
-		fmt.Fprintln(out, separator)
-		switch strings.TrimSpace(input.Text()) {
-		case "1":
-			from, to = "RUB", "USD"
-		case "2":
-			from, to = "USD", "RUB"
-		case "3":
-			from, to = "RUB", "EUR"
-		case "4":
-			from, to = "EUR", "RUB"
-		case "0":
-			return nil, nil
-		default:
-			fmt.Fprintln(out, "Invalid option. Please try again.")
-		}
-	}
-
+	var selected pair
 	for {
-		fmt.Fprintf(out, "Enter the amount in %s: ", from)
+		if selected.from == "" {
+			fmt.Fprintf(out, "Choose an option (0-%d): ", len(pairs))
+		} else {
+			fmt.Fprintf(out, "Enter the amount in %s: ", selected.from)
+		}
 		if !input.Scan() {
 			return nil, input.Err()
 		}
 		fmt.Fprintln(out, separator)
-		amount := strings.TrimSpace(input.Text())
-		if decimal.MatchString(amount) {
-			return []string{amount, from, to}, nil
+		answer := strings.TrimSpace(input.Text())
+
+		if selected.from == "" {
+			if answer == "0" {
+				return nil, nil
+			}
+			var ok bool
+			selected, ok = options[answer]
+			if !ok {
+				fmt.Fprintln(out, "Invalid option. Please try again.")
+			}
+			continue
+		}
+		if decimal.MatchString(answer) {
+			return []string{answer, selected.from, selected.to}, nil
 		}
 		fmt.Fprintln(out, "Enter a non-negative number, such as 5000 or 12.50.")
 	}
@@ -120,14 +122,12 @@ func run(args []string, client *http.Client) (string, error) {
 		return "", fmt.Errorf("invalid amount. Enter a non-negative number, such as 12.50")
 	}
 	from, to := strings.ToUpper(args[1]), strings.ToUpper(args[2])
-	var code string
-	switch {
-	case from == "RUB" && (to == "USD" || to == "EUR"):
-		code = to
-	case to == "RUB" && (from == "USD" || from == "EUR"):
-		code = from
-	default:
+	if !slices.Contains(pairs, pair{from, to}) {
 		return "", fmt.Errorf("unsupported pair %s → %s. Supported pairs: RUB ↔ USD and RUB ↔ EUR", from, to)
+	}
+	code := from
+	if from == "RUB" {
+		code = to
 	}
 	rate, date, err := getRate(client, code)
 	if err != nil {
