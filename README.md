@@ -2,7 +2,77 @@
 
 Консольный конвертер RUB, USD и EUR. Поддерживает четыре направления — RUB → USD, USD → RUB, RUB → EUR и EUR → RUB. Для обмена между USD и EUR прямого курса нет.
 
-## Установка одной командой
+## Скачать и запустить без Go
+
+Выберите **один файл** из таблицы или откройте раздел **Assets** на странице [последнего релиза](https://github.com/sl1dan3/convert-go/releases/latest). Go, Git и архивы Source code не нужны. Для конвертации нужен интернет. Меню и справка работают без сети.
+
+| Система | x64 (Intel или AMD) | ARM64 |
+| --- | --- | --- |
+| Windows | [Скачать .exe для x64](https://github.com/sl1dan3/convert-go/releases/latest/download/convert-go-windows-amd64.exe) | [Скачать .exe для ARM64](https://github.com/sl1dan3/convert-go/releases/latest/download/convert-go-windows-arm64.exe) |
+| macOS | [Скачать для Intel](https://github.com/sl1dan3/convert-go/releases/latest/download/convert-go-darwin-amd64) | [Скачать для Apple Silicon](https://github.com/sl1dan3/convert-go/releases/latest/download/convert-go-darwin-arm64) |
+| Linux | [Скачать для x64](https://github.com/sl1dan3/convert-go/releases/latest/download/convert-go-linux-amd64) | [Скачать для ARM64](https://github.com/sl1dan3/convert-go/releases/latest/download/convert-go-linux-arm64) |
+
+При желании перед переименованием сравните SHA-256 скачанного файла со строкой для его имени в [SHA256SUMS](https://github.com/sl1dan3/convert-go/releases/latest/download/SHA256SUMS). В папке загрузки замените `FILE` на имя файла и выполните `Get-FileHash .\FILE -Algorithm SHA256` в PowerShell, `shasum -a 256 FILE` в macOS или `sha256sum FILE` в Linux. Если суммы различаются, не запускайте файл.
+
+### Windows
+
+1. Откройте **Параметры → Система → О системе** и найдите «Тип системы». Выберите файл для процессора x64 или ARM64.
+2. Создайте папку `ConvertGo` в своей домашней папке и переместите туда скачанный файл. Переименуйте его в `convert-go.exe`. Если Проводник скрывает расширения, введите только `convert-go`.
+3. Откройте эту папку в Проводнике, введите `powershell` в адресной строке и нажмите Enter. Выполните одну из команд:
+
+```powershell
+.\convert-go.exe
+.\convert-go.exe 5000 RUB USD
+```
+
+Чтобы запускать `convert-go` из любой папки, найдите в меню «Пуск» настройку переменных среды текущего пользователя. Выберите пользовательскую переменную `Path` → **Изменить → Создать** и добавьте полный путь к папке `ConvertGo`. Сохраните изменения, откройте новое окно PowerShell и выполните `convert-go --help`.
+
+### macOS
+
+В меню **Apple → Об этом Mac** посмотрите название чипа. Для Apple серии M выберите Apple Silicon, для Intel — Intel. В именах файлов macOS обозначена как `darwin`.
+
+Переименуйте скачанный файл в `convert-go` и оставьте его в папке «Загрузки». Откройте Терминал и выполните:
+
+```sh
+cd ~/Downloads
+chmod +x ./convert-go
+./convert-go
+```
+
+Если macOS не может проверить разработчика, ознакомьтесь с [инструкцией Apple](https://support.apple.com/ru-ru/102445). Продолжайте только если доверяете источнику файла.
+
+### Linux
+
+Выполните `uname -m` в терминале. Для `x86_64` выберите x64, для `aarch64` или `arm64` — ARM64. Переименуйте скачанный файл в `convert-go` и откройте терминал в папке с ним.
+
+```sh
+chmod +x ./convert-go
+./convert-go
+```
+
+### Запуск из любой папки в macOS и Linux
+
+После выхода из меню выполните в папке с файлом:
+
+```sh
+mkdir -p "$HOME/.local/bin"
+install -m 755 ./convert-go "$HOME/.local/bin/convert-go"
+```
+
+Если `convert-go --help` не находит команду, добавьте следующую строку в конец `~/.zshrc` для zsh или `~/.bashrc` для Bash:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Откройте новое окно терминала и проверьте установку:
+
+```sh
+command -v convert-go
+convert-go --help
+```
+
+## Установка через Go
 
 Если у вас установлен [Go](https://go.dev/dl/) версии 1.22 или новее, выполните в любой папке:
 
@@ -16,7 +86,7 @@ Go скачает исходники, соберёт и установит `conv
 
 ## Как пользоваться
 
-Откройте терминал в любой папке и выполните одну из команд.
+Если программа доступна в `PATH`, выполните любую команду ниже. При запуске из папки с файлом замените `convert-go` на `.\convert-go.exe` в PowerShell или `./convert-go` в macOS и Linux.
 
 ```sh
 convert-go 5000 RUB USD
@@ -136,6 +206,10 @@ GOTOOLCHAIN=local go vet ./...
 
 ## Обновление и удаление
 
+**Готовая программа из Releases.** Для обновления скачайте новую сборку для своей системы и замените прежний файл. В macOS и Linux повторите `chmod +x` и, если устанавливали программу в `~/.local/bin`, повторите команду `install`. Чтобы убрать программу, удалите файл программы и его копию из `~/.local/bin`, если она есть. В Windows можно также убрать из `Path` добавленную папку `ConvertGo`.
+
+**Установка через Go.** Для обновления повторите команду `go install` с `@latest`.
+
 Если вы клонировали репозиторий, выполните в папке проекта на ветке `main`:
 
 ```sh
@@ -145,7 +219,7 @@ GOTOOLCHAIN=local go install .
 
 После собственных изменений достаточно повторить `GOTOOLCHAIN=local go install .`. Команда `go build -o convert-go .` обновляет только файл в папке проекта.
 
-Чтобы удалить установленную программу, проверьте путь командой `command -v convert-go`. Если он соответствует стандартному пути, выполните:
+Чтобы удалить программу, установленную через Go, проверьте путь командой `command -v convert-go`. Если он соответствует стандартному пути Go, выполните:
 
 ```sh
 rm -i "$HOME/go/bin/convert-go"
