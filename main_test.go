@@ -16,7 +16,7 @@ type fakeAPI struct {
 
 func (api fakeAPI) RoundTrip(req *http.Request) (*http.Response, error) {
 	if api.status == 0 {
-		return nil, errors.New("нет сети")
+		return nil, errors.New("network unavailable")
 	}
 	return &http.Response{StatusCode: api.status, Body: io.NopCloser(strings.NewReader(api.body))}, nil
 }
@@ -32,7 +32,7 @@ func TestConversions(t *testing.T) {
 		{"100 EUR RUB", "10000.00 RUB"},
 	} {
 		got, err := run(strings.Fields(tc.args), client)
-		if err != nil || !strings.Contains(got, "= "+tc.want+"\n") || !strings.Contains(got, "15.12.2026 00:02 UTC") || !strings.Contains(got, "ExchangeRate-API") {
+		if err != nil || !strings.Contains(got, "= "+tc.want+"\n") || !strings.Contains(got, "15.12.2026 00:02 UTC") || !strings.Contains(got, "Source: ExchangeRate-API (https://www.exchangerate-api.com)") || !strings.HasSuffix(got, "\n"+separator) {
 			t.Errorf("%s: %q, %v", tc.args, got, err)
 		}
 	}
@@ -59,6 +59,30 @@ func TestAPIErrors(t *testing.T) {
 	} {
 		if _, err := run([]string{"1", "RUB", "USD"}, &http.Client{Transport: api}); err == nil {
 			t.Errorf("ожидалась ошибка для %v", api)
+		}
+	}
+}
+
+func TestMenu(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"1\n5000\n", "5000 RUB USD"},
+		{"2\n10,50\n", "10,50 USD RUB"},
+		{"3\n0\n", "0 RUB EUR"},
+		{"4\n12.50\n", "12.50 EUR RUB"},
+		{"9\n2\n-1\n25\n", "25 USD RUB"},
+		{"0\n", ""},
+		{"1\n", ""},
+	} {
+		var out strings.Builder
+		args, err := menu(strings.NewReader(tc.input), &out)
+		if strings.Count(out.String(), separator) != strings.Count(tc.input, "\n") {
+			t.Errorf("expected one separator per input line: %q", out.String())
+		}
+		if err != nil || strings.Join(args, " ") != tc.want || !strings.Contains(out.String(), "Welcome to ConvertGo!") {
+			t.Errorf("ввод %q: %v, %v, %s", tc.input, args, err, out.String())
+		}
+		if len(args) > 0 && !strings.Contains(out.String(), "Enter the amount in "+args[1]) {
+			t.Errorf("нет подсказки с исходной валютой: %s", out.String())
 		}
 	}
 }
