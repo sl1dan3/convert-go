@@ -1,0 +1,14 @@
+# Сборки и результаты тестов Go
+/convert-go
+/convert-go.exe
+*.test
+/coverage.out
+/coverage.html
+
+# Локальные настройки и файлы macOS
+.idea/
+.vscode/
+.DS_Store
+.env
+.env.*
+!.env.example
